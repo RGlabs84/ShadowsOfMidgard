@@ -1,0 +1,256 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        VERSIONING
+        ==========
+        version.txt holds the version THIS build produces. A post-build target ticks the
+        patch component, so the next rebuild is automatically the next version. The value is
+        surfaced to C# as the generated const SoMBuild.Version, which [BepInPlugin] consumes.
+        To jump a major/minor, edit version.txt by hand - the tick only touches the patch.
+    -->
+    <Target Name="SoMResolveVersion" BeforeTargets="BeforeBuild;GetAssemblyVersion;GenerateAssemblyInfo">
+        <ReadLinesFromFile File="$(MSBuildProjectDirectory)\version.txt">
+            <Output TaskParameter="Lines" ItemName="SoMVersionLine" />
+        </ReadLinesFromFile>
+
+        <PropertyGroup>
+            <SoMVersion>@(SoMVersionLine)</SoMVersion>
+            <SoMVersion Condition="'$(SoMVersion)' == ''">1.9.0</SoMVersion>
+            <Version>$(SoMVersion)</Version>
+            <AssemblyVersion>$(SoMVersion).0</AssemblyVersion>
+            <FileVersion>$(SoMVersion).0</FileVersion>
+            <InformationalVersion>$(SoMVersion)</InformationalVersion>
+        </PropertyGroup>
+
+        <WriteLinesToFile
+            File="$(IntermediateOutputPath)SoMBuildVersion.cs"
+            Overwrite="true"
+            WriteOnlyWhenDifferent="true"
+            Lines="// &lt;auto-generated&gt; Written by the SoMResolveVersion MSBuild target from version.txt. Do not edit. &lt;/auto-generated&gt;;namespace ShadowsOfMidgard { internal static class SoMBuild { internal const string Version = &quot;$(SoMVersion)&quot;%3B } }" />
+
+        <ItemGroup>
+            <Compile Include="$(IntermediateOutputPath)SoMBuildVersion.cs" />
+            <FileWrites Include="$(IntermediateOutputPath)SoMBuildVersion.cs" />
+        </ItemGroup>
+    </Target>
+
+    <!-- Stage the built plugin into the Hexium package folder ("hex fold" step 5).
+         Publishing is a separate, explicit act - this only ever writes locally. -->
+    <Target Name="SoMStageHexium" AfterTargets="Build">
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll;$(OutputPath)$(AssemblyName).pdb"
+              DestinationFolder="$(MSBuildProjectDirectory)\HexiumDistrib\plugins"
+              SkipUnchangedFiles="false" />
+    </Target>
+
+    <!-- Tick the patch component so the NEXT rebuild carries the next version. -->
+    <Target Name="SoMTickVersion" AfterTargets="Build" Condition="'$(SoMSkipVersionTick)' != 'true'">
+        <PropertyGroup>
+            <_SoMTail>$(SoMVersion.Substring($([MSBuild]::Add($(SoMVersion.IndexOf('.')), 1))))</_SoMTail>
+            <_SoMMajor>$(SoMVersion.Substring(0, $(SoMVersion.IndexOf('.'))))</_SoMMajor>
+            <_SoMMinor>$(_SoMTail.Substring(0, $(_SoMTail.IndexOf('.'))))</_SoMMinor>
+            <_SoMPatch>$(_SoMTail.Substring($([MSBuild]::Add($(_SoMTail.IndexOf('.')), 1))))</_SoMPatch>
+            <_SoMNextPatch>$([MSBuild]::Add($(_SoMPatch), 1))</_SoMNextPatch>
+            <_SoMNextVersion>$(_SoMMajor).$(_SoMMinor).$(_SoMNextPatch)</_SoMNextVersion>
+        </PropertyGroup>
+
+        <WriteLinesToFile File="$(MSBuildProjectDirectory)\version.txt" Lines="$(_SoMNextVersion)" Overwrite="true" />
+        <Message Importance="high" Text="  Shadows of Midgard built as v$(SoMVersion)  ->  next rebuild will be v$(_SoMNextVersion)" />
+    </Target>
+
+    <PropertyGroup>
+        <TargetFramework>net472</TargetFramework>
+        <LangVersion>latest</LangVersion>
+        <Nullable>disable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+
+        <!-- Build settings -->
+        <Optimize>true</Optimize>
+        <DebugType>portable</DebugType>
+        <!-- The PDB ships beside the DLL (owner rule 2026-11-20) and must carry no home path: deterministic,
+             PathMap onto the mod name, SourceLink and source-control queries off. Checked by libs-Tools/pdb_match.py. -->
+        <Deterministic>true</Deterministic>
+        <PathMap>$(MSBuildProjectDirectory)=ShadowsOfMidgard</PathMap>
+        <PathMap>$(PathMap),$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../libs-Tools'))=libs-Tools</PathMap>
+        <PathMap Condition="'$(NuGetPackageRoot)' != ''">$(PathMap),$(NuGetPackageRoot)=nuget</PathMap>
+        <EnableSourceLink>false</EnableSourceLink>
+        <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+        <AssemblyName>ShadowsOfMidgard</AssemblyName>
+        <RootNamespace>ShadowsOfMidgard</RootNamespace>
+        <Product>Shadows of Midgard</Product>
+        <Company>Wubarrk</Company>
+
+        <!-- Output -->
+        <OutputPath>bin\</OutputPath>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+
+        <!-- Pure BepInEx: nothing but the game/engine/BepInEx assemblies is referenced, and
+             every one of them is <Private>false</Private>, so bin\ contains only our DLL. -->
+        <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+
+        <!-- CS8632: the vendored ServerSync.cs carries nullable annotations but the project is
+             not in a #nullable context. Third-party source we do not modify; silencing it keeps
+             a real warning from being lost in 40 lines of noise. -->
+        <NoWarn>$(NoWarn);CS8632</NoWarn>
+    </PropertyGroup>
+
+    <!--
+        REFERENCES
+        ==========
+        All reference assemblies live in ..\libs-Tools (the shared pool). Never create a local
+        libs\ folder to fix a missing reference - add the DLL to libs-Tools instead. See
+        libs-Tools\IMPLEMENTATIONS\SharedInfrastructure.md.
+
+        libs-Tools\assembly_valheim.dll is the STOCK game assembly and is publicized HERE, at
+        build time, by the package below. The previous version of this comment claimed the file
+        was "already publicized, so no publicizer package and no NuGet restore is needed" - that
+        was the belief behind the FieldAccessException bug fixed in 1.9.17. Publicized reference
+        metadata alone only satisfies the COMPILER; the runtime needs the IgnoresAccessChecksTo
+        attribute that the package emits. See the reference item below for the full account.
+    -->
+    <PropertyGroup>
+        <SoMLibs>$(MSBuildProjectDirectory)\..\libs-Tools</SoMLibs>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!--  Publicizes any <Reference> carrying <Publicize>true</Publicize> and emits
+              [assembly: IgnoresAccessChecksTo(...)] for it. PrivateAssets="all" keeps it a
+              build-time-only dependency - the shipped DLL gains an attribute, not a dependency.
+              Same package and same version as every other mod in this solution. -->
+        <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.1" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!--  ================================================================================
+              PUBLICIZING. THIS IS A TWO-HALF PROBLEM AND SoM ONLY HAD ONE HALF UNTIL 1.9.17.
+              ================================================================================
+
+              SoM used to reference libs-Tools\assembly_publicizer.dll - which IS assembly_valheim
+              with its private members opened up (fusion name "assembly_valheim, Version=0.0.0.0";
+              the filename is misleading, it is not a tool). That made the code COMPILE, because
+              the compiler saw m_nview, m_character, m_eye and the rest as public.
+
+              It did not make the code RUN. At runtime the game loads the STOCK assembly_valheim,
+              where those fields are still `protected`, and Mono enforces the access check against
+              the real metadata. Every direct field touch threw:
+
+                  FieldAccessException: Field `Character:m_nview' is inaccessible from method
+                  `ShadowsOfMidgard.PlayerRegistry:IdOf (Player)'
+                  FieldAccessException: Field `BaseAI:m_character' is inaccessible from method
+                  `ShadowsOfMidgard.CreatureRegistry:Build (BaseAI,single)'
+
+              - which killed the player roster, the creature registry and its discovery sweep, so
+              SoM held no record of anything and every patch fell through to vanilla. A mod that
+              loads perfectly and then does nothing.
+
+              THE MISSING HALF IS [assembly: IgnoresAccessChecksTo("assembly_valheim")], which is
+              what tells the runtime to skip the check. A hand-referenced pre-publicized DLL cannot
+              emit that attribute; the MSBuild publicizer does it for you. Every other mod in this
+              solution (Fatty, DvergrAllies, TortalPortal, RuneboundRest, Runic, BlightedHeart,
+              BarrkUI, TheEye, DeathBeforeDishonor) already uses the package and has the attribute
+              in its generated AssemblyInfo. SoM was the only one that did not, and the only one
+              with this bug.
+
+              So SoM now does what its nine siblings do: reference the STOCK assembly and let the
+              publicizer open it at build time. Note this reverses the old "never reference
+              assembly_valheim" warning - that rule existed because referencing the stock assembly
+              WITHOUT publicizing it fails with CS0122, and because referencing both at once is a
+              CS1704 that MSBuild silently papers over. Referencing stock + <Publicize>true</> is
+              neither of those things: one reference, opened at build, attribute emitted.
+
+              assembly_publicizer.dll is now referenced by nothing here. Leave it on disk for the
+              other projects, but do not add it back to this file.  -->
+        <Reference Include="assembly_valheim">
+            <HintPath>$(SoMLibs)\assembly_valheim.dll</HintPath>
+            <Publicize>true</Publicize>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="assembly_utils">
+            <HintPath>$(SoMLibs)\assembly_utils.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+
+        <Reference Include="UnityEngine">
+            <HintPath>$(SoMLibs)\UnityEngine.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.CoreModule">
+            <HintPath>$(SoMLibs)\UnityEngine.CoreModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.PhysicsModule">
+            <HintPath>$(SoMLibs)\UnityEngine.PhysicsModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.AnimationModule">
+            <HintPath>$(SoMLibs)\UnityEngine.AnimationModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.UI">
+            <HintPath>$(SoMLibs)\UnityEngine.UI.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.UIModule">
+            <HintPath>$(SoMLibs)\UnityEngine.UIModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.IMGUIModule">
+            <HintPath>$(SoMLibs)\UnityEngine.IMGUIModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.TextRenderingModule">
+            <HintPath>$(SoMLibs)\UnityEngine.TextRenderingModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.ImageConversionModule">
+            <HintPath>$(SoMLibs)\UnityEngine.ImageConversionModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.InputLegacyModule">
+            <HintPath>$(SoMLibs)\UnityEngine.InputLegacyModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Unity.TextMeshPro">
+            <HintPath>$(SoMLibs)\Unity.TextMeshPro.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <!-- UnityEngine.JsonUtility, for the armor data store's versioned-wrapper file.
+             Deliberately NOT Newtonsoft.Json: Newtonsoft is absent from Valheim's Managed
+             folder and from BepInEx, so referencing it would add the first genuine runtime
+             dependency this plugin has ever had. JsonUtility ships with the engine and
+             handles the wrapper shape ({ int, List<T> } of [Serializable] field-only POCOs)
+             the store needs. Its inability to read a top-level array is what the pre-v1
+             shape sniff in ArmorDataStore.ReadFile works around. -->
+        <Reference Include="UnityEngine.JSONSerializeModule">
+            <HintPath>$(SoMLibs)\UnityEngine.JSONSerializeModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+
+        <Reference Include="BepInEx">
+            <HintPath>$(SoMLibs)\BepInEx.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="0Harmony">
+            <HintPath>$(SoMLibs)\0Harmony.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Assets\eye.png" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- _legacy\ is the complete v1.9 tree, kept out of the compile but on disk as the
+             reference for the verbatim ports (sensing formulas, evaluator ladders) and for
+             reconstructing the changelog. Deleted once v2 ships. -->
+        <Compile Include="**\*.cs"
+                 Exclude="bin\**\*.cs;obj\**\*.cs;libs\**\*.cs;tools\**\*.cs;HexiumDistrib\**\*.cs;_legacy\**\*.cs" />
+
+        <!-- ServerSync is compiled IN from the shared pool - single source of truth, and the
+             shipped plugin still has no runtime dependency beyond BepInEx itself. -->
+        <Compile Include="$(SoMLibs)\ServerSync.cs" Link="Libs\ServerSync.cs" />
+    </ItemGroup>
+
+</Project>
