@@ -31,6 +31,20 @@ namespace ShadowsOfMidgard
         public bool EnableStealthOverride = true;
 
         // ============================================================
+        // CALLS FOR HELP (2.1.1)
+        // ============================================================
+
+        // OFF = no creature ever calls for help: no census is taken, no call is raised, none is
+        // performed. Everything else in the mod is untouched.
+        public bool EnableCallForHelp = true;
+
+        // Chance, in PERCENT (0-100), that a creature of ANOTHER species within earshot of a call
+        // comes too. The caller's own family always answers. Rolled once per bystander per minute
+        // of commotion (AllyCall.NoiseWindow), not once per shout. 0 = family only; 100 = every
+        // creature friendly to the caller answers, which is how 2.1.0 behaved.
+        public float OtherSpeciesCallChance = 10f;
+
+        // ============================================================
         // STEALTH BRAIN SETTINGS - Core Detection & Response
         // ============================================================
 

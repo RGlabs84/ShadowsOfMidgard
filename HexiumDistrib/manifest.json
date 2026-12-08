@@ -1,8 +1,8 @@
 {
   "name": "Shadows_Of_Midgard",
-  "version_number": "2.1.0",
+  "version_number": "2.1.1",
   "website_url": "https://ravenirongames.com/",
-  "description": "A stealth and perception engine for Valheim. Creatures see, hear, remember and doubt - vision cones, line of sight, noise, light, weather and camouflage feed a Stealth Brain that tracks each player separately. Server-synced, dedicated-server ready.",
+  "description": "A stealth engine for Valheim: view cones, line of sight, noise, light, weather and camouflage, one player at a time. Creatures search, give up, and call their own kind for help. Sneak speed grows with your skill. Server-synced.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"
   ]

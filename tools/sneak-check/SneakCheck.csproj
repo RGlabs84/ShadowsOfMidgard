@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- sneak-check on Windows (2026-12-08, the port of run.sh's csc + mono): builds Check.cs; run.ps1 copies the game's assemblies
+       beside the exe and runs it UNDER MONO (the Unity editor's mono.exe). Nothing is launched: the game's method is read and
+       rewritten as a list of instructions.
+       Why Mono and not `SneakCheck.exe` directly, both tried 2026-12-08: the .NET Framework refuses the game's assemblies
+       ("Non-abstract, non-.cctor method in an interface": they use default interface methods), and on .NET 8+ the BepInEx build of
+       Harmony fails in its own start-up (AccessTools' type initialiser, a NullReferenceException in MethodInvoker.GetHandler). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>SneakCheck</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>false</ImplicitUsings>
+    <OutputPath>bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <LibsTools Condition="'$(LibsTools)' == ''">$(MSBuildProjectDirectory)/../../../libs-Tools</LibsTools>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony"><HintPath>$(LibsTools)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="assembly_valheim"><HintPath>$(LibsTools)/assembly_valheim.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(LibsTools)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(LibsTools)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="netstandard"><HintPath>$(LibsTools)/netstandard.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

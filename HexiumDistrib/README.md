@@ -3,7 +3,7 @@
 # 🌙 Shadows of Midgard
 
 ![ᛈ SHADOWS OF MIDGARD · A STEALTH ENGINE FOR VALHEIM](https://img.shields.io/badge/SHADOWS_OF_MIDGARD-A_STEALTH_ENGINE_FOR_VALHEIM-4a5d73?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMyAxVjEzTTMgMUw2IDRMOSAxTTMgMTNMNiAxMEw5IDEzIiBmaWxsPSJub25lIiBzdHJva2U9IiM5YmE1YjIiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4%3D)
-![VERSION · 2.1.0](https://img.shields.io/badge/VERSION-2.1.0-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
+![VERSION · 2.1.1](https://img.shields.io/badge/VERSION-2.1.1-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
 ![SERVER & CLIENT · THE SERVER DECIDES](https://img.shields.io/badge/SERVER_%26_CLIENT-THE_SERVER_DECIDES-1f4e79?style=for-the-badge&labelColor=1b1b1b)
 
 | 👁️ **120°** | 🤫 **−60%** | 🐾 **+3 m/s** | 👥 **per player** |
@@ -20,18 +20,18 @@ It does not fight the game's AI. It answers the questions vanilla already asks, 
 
 ---
 
-![ᛞ NEW IN 2.1.0 · SNEAK FASTER AS YOU GET BETTER](https://img.shields.io/badge/NEW_IN_2.1.0-SNEAK_FASTER_AS_YOU_GET_BETTER-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
+![ᛞ NEW IN 2.1.1 · CREATURES CALL THEIR OWN KIND](https://img.shields.io/badge/NEW_IN_2.1.1-CREATURES_CALL_THEIR_OWN_KIND-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
 
-**Your sneak speed now rises with your Sneak skill.** Normal speed at level 0, **+3 m/s** at level 100, evenly in between.
+**A call for help now goes to the caller's own kind, not to everything nearby.** In 2.1.0 a Neck called boars, bears and greydwarfs. A player reported it, and it is fixed.
 
 | Question | Answer |
 |---|---|
-| 🐾 **How fast** | `MaxSneakSpeedBonus` at Sneak 100, the same default as the SNEAKer mod |
-| 🎒 **Over-encumbered** | no bonus |
-| 🔊 **The catch** | moving faster makes more noise, so a quick sneak is still a louder one |
-| 🤝 **SNEAKer installed?** | while SNEAKer is on, Shadows of Midgard leaves sneak speed to it, so you never get the bonus twice (`StepAsideForSNEAKer`) |
+| 📣 **Who answers** | the caller's family: a Neck calls Necks; a Greydwarf calls Greydwarfs, Brutes and Shamans; a Fuling calls its shamans and berserkers |
+| 🐗 **Another species nearby** | has a **10%** chance to hear the commotion and come too (`OtherSpeciesCallChance`), rolled once per minute of fighting, not once per shout |
+| 🧍 **None of its kind in range** | it does not call at all |
+| 🔧 **The switch** | `EnableCallForHelp` off = no creature ever calls for help |
 
-🔹 **Fixed:** alerted creatures call nearby allies again (they never did before) · 🔹 New server-synced section `10 - Sneak Speed` · 🔹 Stacks with ThunderFeet's surface speeds · 🔹 Checked against Valheim 1.0.31 · 🔹 **Update together:** server and every client run 2.1.0
+🔹 Both settings are server-synced: the server and its admins decide · 🔹 Sneak speed from 2.1.0 is unchanged · 🔹 **Update together:** server and every client run 2.1.1
 
 ---
 
@@ -109,7 +109,7 @@ After installing an armour mod, set `RebuildArmorData` on and launch once. It ba
 | 🌫️ **Mist** | blocks sight, except for creatures that see through it |
 | 🪜 **Four rungs** | **Unaware → Suspicious → Alerted → Engaged**, rising fast when seen and falling slowly, so one glimpse does not commit a mob and one rock does not end a chase |
 | 🔎 **Memory** | it walks to where it last sensed you, searches at a slower pace, then gives up on a timer |
-| 📣 **Allies** | an alerted creature calls the others nearby; they come to where the one it is hunting was, search, and give up if they find nobody |
+| 📣 **Allies** | an alerted creature calls its own kind within 30 m (a Greydwarf calls Brutes and Shamans too); they come to where the one it is hunting was, search, and give up if they find nobody. Another species nearby has a **10%** chance to hear it and come as well |
 | 🩸 **Hurt** | badly hurt creatures may break off and retreat; bosses never do |
 | 👥 **Per player** | one track per nearby player: Engaged with one, Unaware of another. Dying does not wipe what it knows about you |
 
@@ -173,6 +173,7 @@ Faster is louder: noise follows your real speed, so a quick sneak at level 100 i
 | 🤫 Noise when crouched | **−60%** | before weather takes its share |
 | ⚔️ Close-quarters sight | **4 m** | a creature fighting you sees you this close in any light |
 | 🔎 Search, then give up | **5 s / 8 s** | at your last known position |
+| 📣 Another species answers a call | **10%** | the caller's own kind always answers; rolled once per minute of fighting |
 | 🐾 Sneak speed at Sneak 100 | **+3 m/s** | on top of the game's own; no bonus when over-encumbered |
 | 👥 Players one creature tracks | **10** | each with its own detection and memory |
 
@@ -283,6 +284,7 @@ bool exempt = ShadowsOfMidgard.StealthExemption.IsExempt(character);
 | 1 - Systems | `EnableNoiseSystem` | **on** | on / off | movement and armour make noise; off means nothing can hear you |
 | 1 - Systems | `EnableHidingSystem` | **on** | on / off | bushes, tall grass and crouching hide you |
 | 1 - Systems | `EnableCamoSystem` | **on** | on / off | gear that matches the biome hides you |
+| 1 - Systems | `EnableCallForHelp` | **on** | on / off | alerted creatures call their own kind for help; off = no creature ever calls |
 | 1 - Systems | `DriveAnimals` | **on** | on / off | deer, hares, chickens, piglets, cubs and calves use the stealth model too; off gives them vanilla senses |
 | 1 - Systems | `TelemetryExport` | **on** | on / off | per-player stealth stats, written by the server to `config/ShadowsOfMidgard/barrkbot_stealth.json` once a minute |
 | 2 - StealthBrain | `VisionThreshold` | **0.25** | 0–1 | how visible you must be to count as seen; raise it to be harder to see |
@@ -292,6 +294,7 @@ bool exempt = ShadowsOfMidgard.StealthExemption.IsExempt(character);
 | 2 - StealthBrain | `DetectionDecay` | **0.5** | 0–5 | detection lost per second while neither seen nor heard; slow on purpose, so one rock does not end a chase |
 | 2 - StealthBrain | `SearchDuration` | **5** | 1–30 | seconds a creature searches your last known position |
 | 2 - StealthBrain | `GiveUpTime` | **8** | 1–60 | seconds before it gives up and goes back to what it was doing |
+| 2 - StealthBrain | `OtherSpeciesCallChance` | **10** | 0–100 | percent chance that another species within 30 m of a call for help comes too, rolled once per minute of fighting; 0 = own kind only, 100 = every creature friendly to the caller |
 | 2 - StealthBrain | `SearchSpeedFactor` | **0.5** | 0.1–1 | search pace, as a fraction of the creature's own chase speed |
 | 2 - StealthBrain | `FleeSpeedFactor` | **0.6** | 0.1–1 | flee pace, as a fraction of the creature's own speed |
 | 2 - StealthBrain | `AlertedLosRecheckInterval` | **0.5** | 0.1–5 | how often an alerted creature re-checks line of sight; a rate limit, never a skip |

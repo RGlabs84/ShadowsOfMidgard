@@ -27,18 +27,18 @@ It does not fight the game's AI. It answers the questions vanilla already asks, 
 
 ---
 
-{{rune ᛞ | NEW IN {{version}} | SNEAK FASTER AS YOU GET BETTER | 8b1e1e}}
+{{rune ᛞ | NEW IN {{version}} | CREATURES CALL THEIR OWN KIND | 8b1e1e}}
 
-**Your sneak speed now rises with your Sneak skill.** Normal speed at level 0, **{{gen sneak_bonus}}** at level 100, evenly in between.
+**A call for help now goes to the caller's own kind, not to everything nearby.** In 2.1.0 a Neck called boars, bears and greydwarfs. A player reported it, and it is fixed.
 
 | Question | Answer |
 |---|---|
-| 🐾 **How fast** | {{key MaxSneakSpeedBonus}} at Sneak 100, the same default as the SNEAKer mod |
-| 🎒 **Over-encumbered** | no bonus |
-| 🔊 **The catch** | moving faster makes more noise, so a quick sneak is still a louder one |
-| 🤝 **SNEAKer installed?** | while SNEAKer is on, Shadows of Midgard leaves sneak speed to it, so you never get the bonus twice ({{key StepAsideForSNEAKer}}) |
+| 📣 **Who answers** | the caller's family: a Neck calls Necks; a Greydwarf calls Greydwarfs, Brutes and Shamans; a Fuling calls its shamans and berserkers |
+| 🐗 **Another species nearby** | has a **{{gen noise_chance}}** chance to hear the commotion and come too ({{key OtherSpeciesCallChance}}), rolled once per minute of fighting, not once per shout |
+| 🧍 **None of its kind in range** | it does not call at all |
+| 🔧 **The switch** | {{key EnableCallForHelp}} off = no creature ever calls for help |
 
-🔹 **Fixed:** alerted creatures call nearby allies again (they never did before) · 🔹 New server-synced section `10 - Sneak Speed` · 🔹 Stacks with ThunderFeet's surface speeds · 🔹 Checked against Valheim 1.0.31 · 🔹 **Update together:** server and every client run {{version}}
+🔹 Both settings are server-synced: the server and its admins decide · 🔹 Sneak speed from 2.1.0 is unchanged · 🔹 **Update together:** server and every client run {{version}}
 
 ---
 
@@ -116,7 +116,7 @@ After installing an armour mod, set {{key RebuildArmorData}} on and launch once.
 | 🌫️ **Mist** | blocks sight, except for creatures that see through it |
 | 🪜 **Four rungs** | **Unaware → Suspicious → Alerted → Engaged**, rising fast when seen and falling slowly, so one glimpse does not commit a mob and one rock does not end a chase |
 | 🔎 **Memory** | it walks to where it last sensed you, searches at a slower pace, then gives up on a timer |
-| 📣 **Allies** | an alerted creature calls the others nearby; they come to where the one it is hunting was, search, and give up if they find nobody |
+| 📣 **Allies** | an alerted creature calls its own kind within 30 m (a Greydwarf calls Brutes and Shamans too); they come to where the one it is hunting was, search, and give up if they find nobody. Another species nearby has a **{{gen noise_chance}}** chance to hear it and come as well |
 | 🩸 **Hurt** | badly hurt creatures may break off and retreat; bosses never do |
 | 👥 **Per player** | one track per nearby player: Engaged with one, Unaware of another. Dying does not wipe what it knows about you |
 

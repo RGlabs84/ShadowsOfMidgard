@@ -48,7 +48,11 @@ namespace ShadowsOfMidgard
         /// connect to anything, including a build talking to itself. Whenever version.txt moves,
         /// check this line.
         /// </summary>
-        public const string MinimumRequiredVersion = "1.9.9";
+        /// 2.1.1 (release gate step 5b, hard rule 4): raised from 1.9.9 because two synced settings were added
+        /// (EnableCallForHelp, OtherSpeciesCallChance) and the call-for-help rule itself changed. The peer that owns a creature
+        /// performs its call, so a 2.1.0 client on a 2.1.1 server would still call every friendly species for the creatures it
+        /// owns and would not know the server's two settings. 2.1.1 IS the shipping version, so the rule below holds.
+        public const string MinimumRequiredVersion = "2.1.1";
 
         /// <summary>
         /// The ServerSync channel. Constructing it is enough to install the version handshake:
@@ -219,6 +223,14 @@ namespace ShadowsOfMidgard
                 "Enable camouflage calculations. OFF = matching your armour to the biome stops helping.",
                 v => cfg.EnableCamoSystem = v);
 
+            // 2.1.1. Server-synced like every switch above: the peer that owns a creature is the one
+            // that performs its call, so two peers disagreeing here would mean a pack that shouts
+            // or stays silent depending on who owns it that second.
+            Binder.B(file, Sync, "1 - Systems", "EnableCallForHelp", true,
+                "Alerted creatures call their own kind for help. A Neck calls Necks; a Greydwarf calls " +
+                "Greydwarfs, Brutes and Shamans. OFF = no creature ever calls for help.",
+                v => cfg.EnableCallForHelp = v);
+
             // NOT a Binder.B with a model setter, because the registry has to read it during a
             // sweep that runs before Active is meaningful in a test harness, and because unlike
             // every entry above it changes WHICH CREATURES ARE REGISTERED rather than how a
@@ -279,6 +291,13 @@ namespace ShadowsOfMidgard
             Binder.F(file, Sync, "2 - StealthBrain", "GiveUpTime", 8f, 1f, 60f,
                 "Seconds before a creature gives up entirely and returns to being unaware.",
                 v => cfg.GiveUpTime = v);
+
+            Binder.F(file, Sync, "2 - StealthBrain", "OtherSpeciesCallChance", 10f, 0f, 100f,
+                "Percent chance that a creature of ANOTHER species within 30 m of a call for help hears the " +
+                "commotion and comes too. The caller's own kind always answers. Rolled once per bystander " +
+                "per minute of fighting, not once per shout. 0 = own kind only. 100 = every creature " +
+                "friendly to the caller answers (how 2.1.0 behaved).",
+                v => cfg.OtherSpeciesCallChance = v);
 
             Binder.F(file, Sync, "2 - StealthBrain", "SearchSpeedFactor", 0.5f, 0.1f, 1f,
                 "Search/investigate movement speed as a fraction of the creature's own chase speed. " +

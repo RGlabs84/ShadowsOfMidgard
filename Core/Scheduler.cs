@@ -648,7 +648,9 @@ namespace ShadowsOfMidgard
             // most once per CensusMaxAge (3 s, the ally-call cooldown), so a quiet world pays nothing and
             // a fight pays one roster lap per creature every few seconds. A creature that turns Alerted on
             // this pass is counted on its next one; the call cooldown is longer than that.
-            if (!cs.Group.CensusIsCurrent(now) && AnyTrackAlerted(tracks))
+            // 2.1.1: the census counts the creature's own family only, and is not taken at all while
+            // the server has calls for help switched off.
+            if (AllyCall.Enabled && !cs.Group.CensusIsCurrent(now) && AnyTrackAlerted(tracks))
             {
                 try { cs.Group.SetCensus(AllyCall.CountAllies(cs), now); }
                 catch (Exception ex) { Runtime.ReportFault("Scheduler.AllyCensus", ex); }

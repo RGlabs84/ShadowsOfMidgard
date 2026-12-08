@@ -292,13 +292,22 @@ namespace ShadowsOfMidgard
         /// uses <see cref="WantAI"/> + <see cref="Emit"/> and builds them inside the gate.
         /// </summary>
         public static void LogAllyCall(Character caller, Player target, float radius, int checkedCount, int affected)
+            => LogAllyCall(caller, target, radius, checkedCount, affected, 0);
+
+        /// <summary>
+        /// 2.1.1: <paramref name="otherSpecies"/> is how many of <paramref name="affected"/> were not the
+        /// caller's own kind and came on the noise roll. The rest are its family.
+        /// </summary>
+        public static void LogAllyCall(Character caller, Player target, float radius, int checkedCount, int affected,
+                                       int otherSpecies)
         {
             if (!AIDebugEnabled) return;
             if (!ShouldLog(IdOf(caller), SLOT_ALLY_CALL, NoState)) return;
 
             ShadowsOfMidgard.Log?.LogInfo(
                 $"[CallNearbyAllies] caller={NameOf(caller)} callerId={IdOf(caller)} target={NameOf(target)} " +
-                $"radius={radius:F1} nearbyChecked={checkedCount} affected={affected}");
+                $"radius={radius:F1} nearbyChecked={checkedCount} affected={affected} " +
+                $"ownKind={affected - otherSpecies} otherSpecies={otherSpecies}");
         }
 
         /// <summary>

@@ -150,6 +150,23 @@ namespace ShadowsOfMidgard
         /// </summary>
         public const float MaxAlertRadius = GroupEvaluator.NEARBY_ALLY_RADIUS;
 
+        /// <summary>
+        /// Seconds one noise roll stands for (2.1.1). A bystander - a creature friendly to the caller
+        /// but of another species - rolls <c>OtherSpeciesCallChance</c> ONCE per window, not once per
+        /// shout.
+        ///
+        /// WHY NOT PER SHOUT. A fight shouts every 3 s. At 10% per shout a bystander has joined a
+        /// thirty-second fight two times in three, which is not "a slight chance", it is a delay. One
+        /// roll per minute keeps the configured number meaning what it says: about one bystander in
+        /// ten comes during a minute of commotion, and a long fight draws a few more.
+        ///
+        /// The roll is a hash of (bystander, hunted player, window), not a stored result, so there
+        /// is no per-creature memory to prune, every caller in a pack gets the SAME answer from the
+        /// same bystander (five shouting Necks are not five rolls), and whichever peer performs the
+        /// call computes the same answer. The window is counted on the network clock for that reason.
+        /// </summary>
+        public const float NoiseWindow = 60f;
+
         // =============================================================================
         // THE QUEUE
         // =============================================================================
@@ -186,6 +203,8 @@ namespace ShadowsOfMidgard
         private static int _alliesReached;
         private static int _exemptSkipped;
         private static int _tracksSeeded;
+        private static int _bystandersReached;   // other species that won the noise roll and came
+        private static int _bystandersDeaf;      // other species that lost it and were left alone
 
         private static float _lastOverflowWarning = float.NegativeInfinity;
         private const float OverflowWarnInterval = 60f;
@@ -200,6 +219,12 @@ namespace ShadowsOfMidgard
         public static int Requested => _requested;
         public static int Performed => _performed;
         public static int TracksSeeded => _tracksSeeded;
+
+        /// <summary>Creatures of another species that came on the noise roll this session.</summary>
+        public static int BystandersReached => _bystandersReached;
+
+        /// <summary>Creatures of another species in range of a call that did not come.</summary>
+        public static int BystandersDeaf => _bystandersDeaf;
 
         // =============================================================================
         // ENQUEUE
@@ -227,6 +252,7 @@ namespace ShadowsOfMidgard
             // removes.
             if (!AlertDriver.Available) return false;
             if (!Runtime.Perceiving) return false;
+            if (!Enabled) return false;   // the server's switch (2.1.1)
 
             if (caller == null || !caller.Drivable) return false;
 
@@ -329,6 +355,10 @@ namespace ShadowsOfMidgard
             if (!AlertDriver.Available) return;
             if (!Runtime.Perceiving) return;
 
+            // Switched off between the enqueue and now (a server push mid-fight): the queued call is
+            // dropped, not performed late.
+            if (!Enabled) return;
+
             BaseAI callerAi = req.Caller;
 
             // Unity's overloaded ==: the caller may have been destroyed between the enqueue and now,
@@ -379,6 +409,11 @@ namespace ShadowsOfMidgard
 
             int reached = 0;
             int considered = 0;
+            int bystandersBefore = _bystandersReached;
+
+            // Read once per performed call, not once per roster entry.
+            _noiseChance = NoiseChance01();
+            _noiseBucket = NoiseBucket();
 
             List<BaseAI> roster = TryRoster();
             if (roster != null)
@@ -419,7 +454,86 @@ namespace ShadowsOfMidgard
             // gate. A null target renders as "<null>", which is the correct reading of an alert-only
             // call. `considered` is the number of roster entries EXAMINED, not the number in range -
             // it is the size of the lap, which is what a reader chasing the cost of this file wants.
-            StealthDebugger.LogAllyCall(callerChar, targetPlayer, req.Radius, considered, reached);
+            StealthDebugger.LogAllyCall(callerChar, targetPlayer, req.Radius, considered, reached,
+                                        _bystandersReached - bystandersBefore);
+        }
+
+        // ---------------------------------------------------------------------------
+        // THE SWITCH AND THE NOISE ROLL (2.1.1)
+        // ---------------------------------------------------------------------------
+
+        /// <summary>The server-synced switch <c>1 - Systems / EnableCallForHelp</c>.</summary>
+        public static bool Enabled
+        {
+            get
+            {
+                StealthConfigModel cfg = SOMConfig.Active;
+                return cfg == null || cfg.EnableCallForHelp;
+            }
+        }
+
+        // Set by Perform for the lap it is about to walk. Main thread only, like everything here.
+        private static float _noiseChance;
+        private static long _noiseBucket;
+
+        // The setting is a percent; a NaN (a hand-edited file) reads as 0, the direction that calls
+        // fewer creatures.
+        private static float NoiseChance01()
+        {
+            StealthConfigModel cfg = SOMConfig.Active;
+            float percent = cfg != null ? cfg.OtherSpeciesCallChance : 0f;
+            if (float.IsNaN(percent) || percent <= 0f) return 0f;
+            return percent >= 100f ? 1f : percent * 0.01f;
+        }
+
+        // The network clock, so every peer counts the same window. Without a ZNet (never the case
+        // while a call can be performed) the local clock is the only one there is.
+        private static long NoiseBucket()
+        {
+            double t = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : Time.time;
+            return (long)Math.Floor(t / NoiseWindow);
+        }
+
+        /// <summary>
+        /// The noise roll for one bystander: a number in [0, 1) fixed by who the bystander is, which
+        /// player the fight is about and which <see cref="NoiseWindow"/> it is. The bystander comes
+        /// when this is below the configured chance. PURE, so tools\kin-check can measure its spread.
+        /// </summary>
+        public static float NoiseRoll(long zdoUser, uint zdoId, long targetPlayerId, long bucket)
+        {
+            ulong h = Mix((ulong)zdoUser);
+            h = Mix(h ^ zdoId);
+            h = Mix(h ^ (ulong)targetPlayerId);
+            h = Mix(h ^ (ulong)bucket);
+            return (h >> 40) * (1f / 16777216f);   // the top 24 bits: exact in a float
+        }
+
+        // splitmix64's finaliser: every input bit reaches every output bit, which a plain XOR of ids
+        // that differ by one (creatures spawned together) would not give.
+        private static ulong Mix(ulong z)
+        {
+            unchecked
+            {
+                z += 0x9E3779B97F4A7C15UL;
+                z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+                z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+                return z ^ (z >> 31);
+            }
+        }
+
+        // Whether a creature of another species comes on this call. A bystander whose ZDO cannot be
+        // read has no identity to roll on and stays out - fewer recipients, never more.
+        private static bool HearsTheNoise(BaseAI other, long targetPlayerId)
+        {
+            if (_noiseChance <= 0f) return false;
+            if (_noiseChance >= 1f) return true;
+
+            ZNetView nview = other.m_nview;
+            ZDO zdo = nview != null && nview.IsValid() ? nview.GetZDO() : null;
+            if (zdo == null) return false;
+
+            ZDOID id = zdo.m_uid;
+            return NoiseRoll(id.UserID, id.ID, targetPlayerId, _noiseBucket) < _noiseChance;
         }
 
         // ---------------------------------------------------------------------------
@@ -472,6 +586,19 @@ namespace ShadowsOfMidgard
             // is then the only evidence available, and same-faction creatures share it in practice.
             if (targetChar != null && !other.IsEnemy(targetChar)) return false;
 
+            // ITS OWN KIND ANSWERS; ANYTHING ELSE ONLY IF IT HEARS THE COMMOTION (2.1.1). "Not an
+            // enemy of the caller" is every creature of the caller's faction - for a Neck that is
+            // every boar, bear, greydwarf and troll in the Meadows and the Black Forest, which is
+            // what 2.1.0 called. The call is addressed to the caller's family (Kin). A creature of
+            // another species is a bystander: it comes on the noise roll - the server's
+            // OtherSpeciesCallChance, once per NoiseWindow - and is otherwise left exactly as it was.
+            bool bystander = !Kin.SameFamily(callerAi.m_character, otherChar);
+            if (bystander && !HearsTheNoise(other, targetPlayerId))
+            {
+                _bystandersDeaf++;
+                return false;
+            }
+
             // EXEMPT MEANS ENTIRELY ALONE. A creature another mod stamped SoMStealthExempt is not
             // alerted, is not handed a target, and is not counted. The live ZDO read is the right one
             // (a sibling may have stamped it a moment ago) and it is deliberately the last filter, so
@@ -509,6 +636,7 @@ namespace ShadowsOfMidgard
             // was, searches, and gives up on the normal timer unless it senses them itself.
             if (targetChar != null && targetPlayerId != 0L) SeedTrack(other, targetChar, targetPlayerId, now);
 
+            if (bystander) _bystandersReached++;
             return true;
         }
 
@@ -576,9 +704,15 @@ namespace ShadowsOfMidgard
         // =============================================================================
 
         /// <summary>
-        /// How many creatures an ally call from <paramref name="caller"/> could reach right now: the same
-        /// rules as <see cref="Consider"/> (alive, awake, within <see cref="MaxAlertRadius"/>, not an enemy
-        /// of the caller, not exempt), minus the per-target test, and with no side effects.
+        /// How many of its OWN KIND an ally call from <paramref name="caller"/> could reach right now: the
+        /// same rules as <see cref="Consider"/> (alive, awake, within <see cref="MaxAlertRadius"/>, not an
+        /// enemy of the caller, the caller's family, not exempt), minus the per-target test, and with no
+        /// side effects.
+        ///
+        /// FAMILY ONLY (2.1.1). Bystanders of another species are not counted: a creature shouts to its
+        /// pack, and a creature with no pack in range does not shout, so a lone Neck among boars stays a
+        /// lone Neck however the noise chance is set. Bystanders can only overhear a call that the pack
+        /// rule already allowed.
         ///
         /// WHY THIS EXISTS. Through 2.0.10 nothing ever counted. GroupEvaluator only calls for help when
         /// <c>CreatureState.Group</c> holds a current census, and <c>GroupMemory.SetCensus</c> had no caller
@@ -592,6 +726,7 @@ namespace ShadowsOfMidgard
         public static int CountAllies(CreatureState caller)
         {
             if (caller == null || !caller.Drivable) return 0;
+            if (!Enabled) return 0;
             BaseAI callerAi = caller.Ai;
             if (callerAi == null) return 0;
 
@@ -625,6 +760,7 @@ namespace ShadowsOfMidgard
             if (other.IsSleeping()) return false;
             if ((other.transform.position - origin).sqrMagnitude > radiusSq) return false;
             if (callerAi.IsEnemy(otherChar)) return false;
+            if (!Kin.SameFamily(callerAi.m_character, otherChar)) return false;
             if (StealthExemption.IsExempt(other)) return false;
             return true;
         }
@@ -666,6 +802,8 @@ namespace ShadowsOfMidgard
             _alliesReached = 0;
             _exemptSkipped = 0;
             _tracksSeeded = 0;
+            _bystandersReached = 0;
+            _bystandersDeaf = 0;
 
             _lastOverflowWarning = float.NegativeInfinity;
             _rosterFailed = false;
@@ -675,7 +813,8 @@ namespace ShadowsOfMidgard
         public static string DebugSummary()
         {
             return $"[SoM/AllyCall] queued={_count}/{Capacity} requested={_requested} performed={_performed} " +
-                   $"alliesReached={_alliesReached} tracksSeeded={_tracksSeeded} exemptSkipped={_exemptSkipped} coalesced={_coalesced} " +
+                   $"alliesReached={_alliesReached} otherSpecies[came={_bystandersReached} ignored={_bystandersDeaf}] " +
+                   $"tracksSeeded={_tracksSeeded} exemptSkipped={_exemptSkipped} coalesced={_coalesced} " +
                    $"dropped[full={_droppedFull} stale={_droppedStale} dead={_droppedDead}] rosterFailed={_rosterFailed}";
         }
 

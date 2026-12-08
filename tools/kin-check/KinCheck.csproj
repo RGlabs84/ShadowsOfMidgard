@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- kin-check: offline check of who a call for help is addressed to (Act/Kin.cs) and of the noise roll
+       (AllyCall.NoiseRoll), run against the BUILT ShadowsOfMidgard.dll and the real prefab list in libs-Tools.
+       No game is launched. Never ships (ShadowsOfMidgard.csproj excludes tools/**).
+       Run (through the RAM gate):  heavy.ps1 4G som-kin-check powershell -File tools\kin-check\run.ps1 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>KinCheck</AssemblyName>
+    <RootNamespace>KinCheck</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>false</ImplicitUsings>
+    <OutputPath>bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <LibsTools Condition="'$(LibsTools)' == ''">$(MSBuildProjectDirectory)/../../../libs-Tools</LibsTools>
+    <ModDll Condition="'$(ModDll)' == ''">$(MSBuildProjectDirectory)/../../bin/ShadowsOfMidgard.dll</ModDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Copied beside the exe (Private=true) so the mod's types load outside the game. Only pure methods are called. -->
+    <Reference Include="ShadowsOfMidgard"><HintPath>$(ModDll)</HintPath><Private>true</Private></Reference>
+    <Reference Include="assembly_valheim"><HintPath>$(LibsTools)/assembly_valheim.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="assembly_utils"><HintPath>$(LibsTools)/assembly_utils.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>$(LibsTools)/BepInEx.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(LibsTools)/0Harmony.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(LibsTools)/UnityEngine.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(LibsTools)/UnityEngine.CoreModule.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+</Project>

@@ -37,6 +37,7 @@ namespace SoMAutoTest
         const string WorldName = "SoMAutoTest";
         const string WorldSeed = "SoMSneak01";
         const string CharacterFile = "somautotest";
+        static string saveDir, saveRefusal;
 
         void Awake()
         {
@@ -55,6 +56,12 @@ namespace SoMAutoTest
             if (float.TryParse(Environment.GetEnvironmentVariable("SOM_AUTOTEST_TIMEOUT") ?? "", NumberStyles.Float, IC, out float t) && t > 60f)
                 timeoutSeconds = t;
 
+            // Every character and world this run makes goes to the run's own save folder, never the owner's real saves
+            // (the Windows rig, run-autotest.ps1; copied from AwayFromHome's driver). The Linux rig uses a fake HOME instead.
+            saveDir = Environment.GetEnvironmentVariable("SOM_AUTOTEST_SAVEDIR");
+            if (!string.IsNullOrEmpty(saveDir)) { Directory.CreateDirectory(saveDir); global::Utils.SetSaveDataPath(saveDir); }
+            else if (Application.platform == RuntimePlatform.WindowsPlayer) saveRefusal = "SOM_AUTOTEST_SAVEDIR is not set: on Windows the run would write the owner's real Valheim saves";
+
             ErrorWatch.Install();
             H = new Harmony("wubarrk.somautotest");
             Patch(typeof(Terminal), nameof(Terminal.AddString), new[] { typeof(string) }, postfix: nameof(OnConsolePostfix));
@@ -68,6 +75,15 @@ namespace SoMAutoTest
                 System.Diagnostics.Process.GetCurrentProcess().Kill();
             }) { IsBackground = true, Name = "SoMAutoTest backstop" };
             backstop.Start();
+
+            // The dedicated server's half of the two-party test (Multiplayer.cs): no menus, no player.
+            if (MpRole == "server")
+            {
+                Patch(typeof(World), "GenerateSeed", null, postfix: nameof(SeedPostfix));
+                mainRoutine = StartCoroutine(MpServerMain());
+                StartCoroutine(Watchdog());
+                return;
+            }
 
             // Nothing that touches the engine runs here (DDPlaytest: setting engine state from Awake crashed the
             // graphics thread). Main waits for FejdStartup first.
@@ -256,13 +272,29 @@ namespace SoMAutoTest
             StartCoroutine(Mute());
             yield return new WaitForSecondsRealtime(4f);
 
+            string savePath = global::Utils.GetSaveDataPath(FileHelpers.FileSource.Local);
+            if (saveRefusal == null && !string.IsNullOrEmpty(saveDir) && !Path.GetFullPath(savePath).StartsWith(Path.GetFullPath(saveDir), StringComparison.OrdinalIgnoreCase))
+                saveRefusal = $"the save path is {savePath}, not the run's {saveDir}";
+            if (saveRefusal != null) { phase = "safety"; Result("FAIL", "saves redirected to the run folder", saveRefusal + ": nothing run"); yield return Quit("safety refusal"); yield break; }
+            Log($"saves go to {savePath}");
+
             yield return RunPhase("A", "boot", PhaseA);
+            // Two parties (run-mp.ps1): join the dedicated server instead of making a single-player world.
+            if (!string.IsNullOrEmpty(MpTarget))
+            {
+                yield return MpClientMain();
+                phase = "end";
+                ReportErrors(0, "log over the whole run");
+                yield return Quit();
+                yield break;
+            }
             yield return RunPhase("W", "into a single-player world", EnterWorld);
 
             var phases = new (string, string, Func<IEnumerator>)[]
             {
                 ("S", "sneak speed scales with the Sneak skill, beside SNEAKer", PhaseS),
                 ("C", "an alerted creature calls its allies, and they stay called", PhaseC),
+                ("K", "a call goes to the caller's own kind; another species only on the noise chance", PhaseK),
             };
             // SOM_AUTOTEST_ONLY=GI (phase letters) runs only those phases after A and W.
             string only = Environment.GetEnvironmentVariable("SOM_AUTOTEST_ONLY");

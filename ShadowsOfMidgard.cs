@@ -186,6 +186,8 @@ namespace ShadowsOfMidgard
             catch (Exception ex) { Log?.LogWarning($"[SoM] sneak speed teardown failed: {ex}"); }
             try { AllyCall.Clear(); }
             catch (Exception ex) { Log?.LogWarning($"[SoM] ally-call teardown failed: {ex}"); }
+            try { Kin.Clear(); }
+            catch (Exception ex) { Log?.LogWarning($"[SoM] kin cache teardown failed: {ex}"); }
 
             try { P_AnimalAI_UpdateAI.Clear(); }
             catch (Exception ex) { Log?.LogWarning($"[SoM] animal act teardown failed: {ex}"); }

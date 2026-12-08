@@ -273,7 +273,9 @@ def main(argv):
         out_dir = os.path.abspath(argv[argv.index("--out-dir") + 1])
         os.makedirs(out_dir, exist_ok=True)
 
-    forge = [sys.executable, "-I", "-B", FORGE, os.path.join(ROOT, "README.src.md"), os.path.join(HEX, "README.md"),
+    # -X utf8: the forge's last line prints the page's runes, which a Windows console code page cannot encode; without it the
+    # forge writes the README and then exits 1, and this fold never runs (2026-12-08). -I ignores PYTHONUTF8, so it is passed here.
+    forge = [sys.executable, "-I", "-B", "-X", "utf8", FORGE, os.path.join(ROOT, "README.src.md"), os.path.join(HEX, "README.md"),
              "--manifest", os.path.join(HEX, "manifest.json"),
              "--code-root", ROOT] + (["--check-badges"] if "--check-badges" in argv else [])
     if subprocess.run(forge).returncode != 0:

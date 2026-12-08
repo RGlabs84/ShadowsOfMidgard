@@ -24,11 +24,13 @@ namespace SoMAutoTest
 
         IEnumerator PhaseA()
         {
-            foreach (string guid in new[] { SomGuid, SneakerGuid })
-            {
-                bool loaded = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(guid);
-                Check(loaded, "plugin loaded: " + guid, loaded ? BepInEx.Bootstrap.Chainloader.PluginInfos[guid].Metadata.Version.ToString() : "not in Chainloader.PluginInfos");
-            }
+            bool som = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(SomGuid);
+            Check(som, "plugin loaded: " + SomGuid, som ? BepInEx.Bootstrap.Chainloader.PluginInfos[SomGuid].Metadata.Version.ToString() : "not in Chainloader.PluginInfos");
+            // SNEAKer is another author's mod and is only here when the rig found a copy. Without it the beside-SNEAKer
+            // cases (S1, S2) cannot run: said as a SKIP, never passed over in silence.
+            if (HaveSneaker) Result("PASS", "plugin loaded: " + SneakerGuid, BepInEx.Bootstrap.Chainloader.PluginInfos[SneakerGuid].Metadata.Version.ToString());
+            else if (!string.IsNullOrEmpty(MpTarget)) Result("INFO", "plugin loaded: " + SneakerGuid, "SNEAKer is not in the two-party profile (no check in this run needs it)");
+            else Result("SKIP", "plugin loaded: " + SneakerGuid, "SNEAKer is not in the test profile (NOT ASSESSED: no SNEAKer.dll on this machine)");
             Check(ShadowsOfMidgard.VanillaBind.PatchLayerInstallable, "capability gates open", ShadowsOfMidgard.VanillaBind.Report().Split('\n')[0]);
             Check(ShadowsOfMidgard.VanillaBind.SneakSpeedAvailable, "sneak speed gate open", "UpdateWalking, IsEncumbered, GetSkillFactor, m_crouchSpeed");
             Check(ShadowsOfMidgard.PatchInstaller.AppliedCount == 12 && ShadowsOfMidgard.PatchInstaller.SkippedCount == 0, "12 patches applied",
@@ -37,7 +39,7 @@ namespace SoMAutoTest
             var info = walk != null ? HarmonyLib.Harmony.GetPatchInfo(walk) : null;
             int mine = 0, others = 0;
             if (info != null) foreach (var t in info.Transpilers) { if (t.owner == SomGuid) mine++; else others++; }
-            Check(mine == 1, "UpdateWalking transpiler", $"{mine} SoM, {others} other (SNEAKer's)");
+            Check(mine == 1, "UpdateWalking transpiler", $"{mine} SoM, {others} other{(HaveSneaker ? " (SNEAKer's)" : "")}");
             yield break;
         }
 

@@ -13,6 +13,30 @@ All notable changes to **Shadows of Midgard**.
 
 ---
 
+## 2.1.1 — Creatures Call Their Own Kind
+
+- **Fixed: a call for help reached every friendly creature nearby.** A player reported a Neck calling
+  boars, bears and greydwarfs. It did: the only test was "would these two fight each other", and every
+  Meadows and Black Forest creature is on the same side. A call now goes to the caller's own family. A
+  Neck calls Necks; a Greydwarf calls Greydwarfs, Brutes and Shamans (and Greylings); a Draugr calls
+  Draugr Elites; a Fuling calls its shamans and berserkers. Modded creatures are sorted the same way,
+  by the game's own group, their name, or the family word in their prefab name.
+- **New: a slight chance that another species hears the commotion.** A creature of another species
+  within 30 m of a call has a 10% chance to come too. The roll is made once per creature per minute of
+  fighting, not once per shout, so 10% means about one bystander in ten. New server-synced setting
+  `2 - StealthBrain / OtherSpeciesCallChance` (0–100): 0 = own kind only, 100 = how 2.1.0 behaved.
+- **New: a switch for calls for help.** Server-synced `1 - Systems / EnableCallForHelp`. Off = no
+  creature ever calls for help; nothing else changes.
+- A creature with none of its own kind within 30 m does not call at all, whatever else is near it.
+- With `EnableAIDebug` on, the call line now says how many who answered were the caller's own kind and
+  how many were another species.
+- **Update together.** The server and every client must run 2.1.1: a 2.1.0 client is refused at the door
+  and told which version it needs. The player whose game owns a creature makes its call, so a mixed
+  server would have had both rules at once. Your settings carry over; the two new ones are added at
+  their defaults.
+- Built and checked against Valheim 1.0.32 (network version 42), on the Windows client and on the
+  Windows and Linux dedicated servers.
+
 ## 2.1.0 — Sneak Faster as You Get Better
 
 - **New: sneak speed rises with your Sneak skill.** At level 0 you sneak at the normal speed; at

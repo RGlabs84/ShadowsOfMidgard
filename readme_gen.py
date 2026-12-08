@@ -35,6 +35,7 @@ DESCRIPTIONS = {
     "EnableNoiseSystem": "movement and armour make noise; off means nothing can hear you",
     "EnableHidingSystem": "bushes, tall grass and crouching hide you",
     "EnableCamoSystem": "gear that matches the biome hides you",
+    "EnableCallForHelp": "alerted creatures call their own kind for help; off = no creature ever calls",
     "DriveAnimals": "deer, hares, chickens, piglets, cubs and calves use the stealth model too; off gives them vanilla senses",
     "TelemetryExport": "per-player stealth stats, written by the server to `config/ShadowsOfMidgard/barrkbot_stealth.json` once a minute",
     # 2 - StealthBrain
@@ -45,6 +46,7 @@ DESCRIPTIONS = {
     "DetectionDecay": "detection lost per second while neither seen nor heard; slow on purpose, so one rock does not end a chase",
     "SearchDuration": "seconds a creature searches your last known position",
     "GiveUpTime": "seconds before it gives up and goes back to what it was doing",
+    "OtherSpeciesCallChance": "percent chance that another species within 30 m of a call for help comes too, rolled once per minute of fighting; 0 = own kind only, 100 = every creature friendly to the caller",
     "SearchSpeedFactor": "search pace, as a fraction of the creature's own chase speed",
     "FleeSpeedFactor": "flee pace, as a fraction of the creature's own speed",
     "AlertedLosRecheckInterval": "how often an alerted creature re-checks line of sight; a rate limit, never a skip",
@@ -178,6 +180,10 @@ def sneak_bonus(forge):
     return f"+{_default('MaxSneakSpeedBonus')} m/s"
 
 
+def noise_chance(forge):
+    return f"{_default('OtherSpeciesCallChance')}%"
+
+
 def capabilities(forge):
     """Rows in VanillaBind.Probe: one per vanilla member the mod touches, plus the canaries."""
     n = len(re.findall(r"^\s*(?:Method|Field|PropertyGetter)\(\w+_\w+,", _read("Bind/VanillaBind.cs"), re.M))
@@ -201,6 +207,7 @@ def ledger(forge):
         ("🤫 Noise when crouched", crouch_noise(forge), "before weather takes its share"),
         ("⚔️ Close-quarters sight", f"{_default('CloseQuartersRange')} m", "a creature fighting you sees you this close in any light"),
         ("🔎 Search, then give up", f"{_default('SearchDuration')} s / {_default('GiveUpTime')} s", "at your last known position"),
+        ("📣 Another species answers a call", noise_chance(forge), "the caller's own kind always answers; rolled once per minute of fighting"),
         ("🐾 Sneak speed at Sneak 100", sneak_bonus(forge), "on top of the game's own; no bonus when over-encumbered"),
         ("👥 Players one creature tracks", _default("MaxTrackedPlayersPerCreature"), "each with its own detection and memory"),
     ]

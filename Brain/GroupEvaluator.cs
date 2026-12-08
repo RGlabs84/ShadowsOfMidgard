@@ -43,7 +43,8 @@ namespace ShadowsOfMidgard
         public float NextAllyCallTime;
 
         /// <summary>
-        /// Number of friendly creatures within <see cref="GroupEvaluator.NEARBY_ALLY_RADIUS"/> at
+        /// Number of creatures of this one's OWN KIND (2.1.1: its family, see <see cref="Kin"/>; until
+        /// 2.1.0 any creature friendly to it) within <see cref="GroupEvaluator.NEARBY_ALLY_RADIUS"/> at
         /// the last census, or 0 for "nobody has counted". Zero is the safe value for both meanings
         /// - see the rule-8 note on <see cref="GroupEvaluator"/> - so the two do not need to be
         /// distinguished.
@@ -176,9 +177,10 @@ namespace ShadowsOfMidgard
         /// are both facts about the creature, and passing a different one per player would restore
         /// exactly the N-times-too-fast firing the absolute deadline exists to prevent.
         ///
-        /// <paramref name="cs"/>, <paramref name="p"/>, <paramref name="dir"/> and
-        /// <paramref name="cfg"/> are unused by the arithmetic; they are in the signature so all
-        /// five evaluators take the same tuple and the brain can call them in a straight line.
+        /// <paramref name="cs"/>, <paramref name="p"/> and <paramref name="dir"/> are unused by the
+        /// arithmetic; they are in the signature so all five evaluators take the same tuple and the
+        /// brain can call them in a straight line. <paramref name="cfg"/> is read for one thing: the
+        /// server's EnableCallForHelp switch (2.1.1).
         /// </summary>
         public static void EvaluateGroupBehavior(CreatureState cs, in PlayerProfile p, in Directives dir,
                                                  ref Track trk, StealthConfigModel cfg,
@@ -208,6 +210,10 @@ namespace ShadowsOfMidgard
 
             // Told, not sensed: it answers a call but does not relay it (2.1.0). See Track.Told.
             if (trk.Told) isPartOfGroup = false;
+
+            // The server's switch (2.1.1, `1 - Systems / EnableCallForHelp`). Off = this creature is
+            // treated as alone, so neither branch below is entered and no call is ever emitted.
+            if (cfg != null && !cfg.EnableCallForHelp) isPartOfGroup = false;
 
             if (state == VanillaAlertness.Engaged && isPartOfGroup)
             {

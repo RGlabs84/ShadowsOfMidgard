@@ -2,6 +2,8 @@
 //   S  sneak speed: measured ground speed, crouched, at Sneak 0 and 100, with SNEAKer installed, in five set-ups
 //   C  ally calls: a forced-alert greydwarf calls three allies that cannot sense the player themselves; they are alerted,
 //      handed the player, KEEP it (the seeded track), walk towards the player, and the call does not repeat every frame
+//   K  own kind (2.1.1): a forced-alert Neck beside two Necks and two Boars. Chance 0: only the Necks come. Chance 100:
+//      the Boars come too. EnableCallForHelp off: nobody is called
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,7 +39,8 @@ namespace SoMAutoTest
         }
 
         static void SomSet(string key, object v) => SetEntry(SomGuid, "10 - Sneak Speed", key, v);
-        static void SneakerOn(bool on) => SetEntry(SneakerGuid, "2- General", "Enable Mod", on ? "On" : "Off");
+        static bool HaveSneaker => Chainloader.PluginInfos.ContainsKey(SneakerGuid);
+        static void SneakerOn(bool on) { if (HaveSneaker) SetEntry(SneakerGuid, "2- General", "Enable Mod", on ? "On" : "Off"); }
 
         // ------------------------------------------------------------------------------------------ driving the player
 
@@ -172,32 +175,44 @@ namespace SoMAutoTest
 
             float crouch = p.m_crouchSpeed;
 
-            // S1  SNEAKer on, step aside on: SNEAKer's +3 only, SoM adds nothing
-            SneakerOn(true); SomSet("SkillScaledSneakSpeed", true); SomSet("StepAsideForSNEAKer", true); SomSet("MaxSneakSpeedBonus", 3f);
-            yield return Sec(0.5f);
-            SetSneak(100f);
-            Check(SneakSpeed.Bonus(p) == 0f, "S1 SoM bonus with SNEAKer on", $"SoM bonus at Sneak 100 = {SneakSpeed.Bonus(p):0.00} (want 0: SNEAKer has it)");
-            yield return Delta("S1 SNEAKer only", start, dir);
-            float s1 = d1;
-            SpeedCheck(s1 > 2f, "S1 the skill makes sneaking faster", $"+{s1:0.00} m/s at Sneak 100 (SNEAKer's +3, through the game's own speed modifiers)");
+            bool sneaker = HaveSneaker;
+            float s1 = 0f;
+            SomSet("SkillScaledSneakSpeed", true); SomSet("StepAsideForSNEAKer", true); SomSet("MaxSneakSpeedBonus", 3f);
+            if (sneaker)
+            {
+                // S1  SNEAKer on, step aside on: SNEAKer's +3 only, SoM adds nothing
+                SneakerOn(true);
+                yield return Sec(0.5f);
+                SetSneak(100f);
+                Check(SneakSpeed.Bonus(p) == 0f, "S1 SoM bonus with SNEAKer on", $"SoM bonus at Sneak 100 = {SneakSpeed.Bonus(p):0.00} (want 0: SNEAKer has it)");
+                yield return Delta("S1 SNEAKer only", start, dir);
+                s1 = d1;
+                SpeedCheck(s1 > 2f, "S1 the skill makes sneaking faster", $"+{s1:0.00} m/s at Sneak 100 (SNEAKer's +3, through the game's own speed modifiers)");
 
-            // S2  step aside off: both bonuses add
-            SomSet("StepAsideForSNEAKer", false);
-            yield return Sec(0.5f);
-            SetSneak(100f);
-            Check(Mathf.Abs(SneakSpeed.Bonus(p) - 3f) < 0.01f, "S2 SoM bonus with step-aside off", $"SoM bonus at Sneak 100 = {SneakSpeed.Bonus(p):0.00} (want 3)");
-            yield return Delta("S2 SNEAKer + SoM", start, dir);
-            float s2 = d1;
-            SpeedCheck(Mathf.Abs(s2 - 2f * s1) <= 0.15f * 2f * s1, "S2 both bonuses add up", $"+{s2:0.00} m/s, want about twice S1 ({2f * s1:0.00})");
+                // S2  step aside off: both bonuses add
+                SomSet("StepAsideForSNEAKer", false);
+                yield return Sec(0.5f);
+                SetSneak(100f);
+                Check(Mathf.Abs(SneakSpeed.Bonus(p) - 3f) < 0.01f, "S2 SoM bonus with step-aside off", $"SoM bonus at Sneak 100 = {SneakSpeed.Bonus(p):0.00} (want 3)");
+                yield return Delta("S2 SNEAKer + SoM", start, dir);
+                float s2 = d1;
+                SpeedCheck(Mathf.Abs(s2 - 2f * s1) <= 0.15f * 2f * s1, "S2 both bonuses add up", $"+{s2:0.00} m/s, want about twice S1 ({2f * s1:0.00})");
+            }
+            else
+            {
+                Result("SKIP", "S1 SNEAKer alone", "SNEAKer is not in the test profile (NOT ASSESSED)");
+                Result("SKIP", "S2 SNEAKer + SoM add up", "SNEAKer is not in the test profile (NOT ASSESSED)");
+            }
 
-            // S3  SNEAKer switched off in its own config, step aside on: SoM takes over
+            // S3  SNEAKer switched off in its own config (or absent), step aside on: SoM gives the bonus
             SomSet("StepAsideForSNEAKer", true); SneakerOn(false);
             yield return Sec(0.5f);
             SetSneak(50f);
-            Check(Mathf.Abs(SneakSpeed.Bonus(p) - 1.5f) < 0.01f, "S3 SoM bonus at Sneak 50 with SNEAKer off", $"SoM bonus = {SneakSpeed.Bonus(p):0.00} (want 1.5: half of 3)");
+            Check(Mathf.Abs(SneakSpeed.Bonus(p) - 1.5f) < 0.01f, sneaker ? "S3 SoM bonus at Sneak 50 with SNEAKer off" : "S3 SoM bonus at Sneak 50", $"SoM bonus = {SneakSpeed.Bonus(p):0.00} (want 1.5: half of 3)");
             yield return Delta("S3 SoM only", start, dir);
             float s3 = d1;
-            SpeedCheck(Mathf.Abs(s3 - s1) <= 0.15f * s1, "S3 SoM alone matches SNEAKer alone", $"+{s3:0.00} m/s, want about S1 ({s1:0.00})");
+            if (sneaker) SpeedCheck(Mathf.Abs(s3 - s1) <= 0.15f * s1, "S3 SoM alone matches SNEAKer alone", $"+{s3:0.00} m/s, want about S1 ({s1:0.00})");
+            else SpeedCheck(s3 > 2f, "S3 the skill makes sneaking faster (SoM alone)", $"+{s3:0.00} m/s at Sneak 100 (want more than 2 of the configured +3)");
 
             // S4  both off: the skill changes nothing
             SomSet("SkillScaledSneakSpeed", false);
@@ -337,9 +352,122 @@ namespace SoMAutoTest
             int toldCallers = allies.Count(a => TrackOf(a, pid, out Track t) && t.Told);
             Check(toldCallers >= 2, "C called allies are marked told (they will not relay)", $"{toldCallers} of 3 told");
             Check(calls <= 5, "C a call fires once per cooldown, and is not relayed", $"{calls} call(s) in 12 s (cooldown 3 s Engaged / 4.5 s Alerted; before the fix this would be one per frame) | {AllyCall.DebugSummary()}");
-            Result("SKIP", "C a call raised about a second player survives", "needs two players (NOT ASSESSED in single player)");
+            Result("INFO", "C a call raised about a second player survives", "not checked in single player: it is phase P of the two-player test (run-mp.ps1)");
 
             yield return Shot("C-allies", allies[0].transform.position);
+            yield return Cleanup();
+        }
+
+        // ------------------------------------------------------------------------------------------ K
+
+        /// <summary>How phase K changes a synced setting. Single player: this process is the server, so it sets its own entry
+        /// (LocalSet). Two parties (Multiplayer.cs): the SERVER sets it and the phase waits for the value to arrive (ServerSet).</summary>
+        static System.Func<string, string, string, IEnumerator> KSet = LocalSet;
+
+        static IEnumerator LocalSet(string section, string key, string text)
+        {
+            ConfigEntryBase e = Entry(SomGuid, section, key);
+            if (e == null) { Log($"config [{section}] {key}: NOT FOUND"); yield break; }
+            e.SetSerializedValue(text);
+            Log($"config [{section}] {key} = {e.GetSerializedValue()} (set here)");
+        }
+
+        static bool Called(MonsterAI a, Player p) => a != null && a.IsAlerted() && a.GetTargetCreature() == p;
+
+        /// <summary>2.1.1: a call goes to the caller's own kind. A forced-alert Neck stands with two Necks and two Boars, none of
+        /// which can sense the player themselves. With the other-species chance at 0 only the Necks come; at 100 the Boars
+        /// come too; with calls switched off nobody is called at all.</summary>
+        IEnumerator PhaseK()
+        {
+            Player p = Player.m_localPlayer;
+            long pid = PlayerRegistry.IdOf(p);
+            Vector3 home = p.transform.position;
+            Vector3 east = Vector3.right;
+            Vector3 callerAt = home + east * 12f;
+
+            yield return KSet("1 - Systems", "EnableCallForHelp", "true");
+            yield return KSet("2 - StealthBrain", "OtherSpeciesCallChance", "0");
+
+            MonsterAI caller = Spawn("Neck", callerAt, -east);
+            var kin = new List<MonsterAI>();
+            var others = new List<MonsterAI>();
+            for (int i = 0; i < 2; i++) kin.Add(Spawn("Neck", callerAt + east * 16f + Vector3.forward * (i == 0 ? -2f : 2f), east));
+            for (int i = 0; i < 2; i++) others.Add(Spawn("Boar", callerAt + east * 16f + Vector3.forward * (i == 0 ? -7f : 7f), east));
+            var all = kin.Concat(others).Append(caller).ToList();
+            if (all.Any(a => a == null)) { Result("FAIL", "K spawn necks and boars", "prefab Neck or Boar missing, or not a MonsterAI"); yield return Cleanup(); yield break; }
+
+            Check(Kin.SameFamily(caller.m_character, kin[0].m_character) && !Kin.SameFamily(caller.m_character, others[0].m_character),
+                "K a Neck is a Neck's kin and a Boar is not",
+                $"families: {Kin.FamilyOf(caller.m_character)} / {Kin.FamilyOf(kin[0].m_character)} / {Kin.FamilyOf(others[0].m_character)}; " +
+                $"vanilla says enemies? neck-boar {BaseAI.IsEnemy(caller.m_character, others[0].m_character)}");
+
+            yield return Sec(1f);
+            foreach (MonsterAI a in all) a.m_nview.GetZDO().Set(SoMKeys.SenseRangeMulHash, 0.1f);
+            yield return WaitFor(() => all.All(a => CreatureRegistry.TryGet(a, out CreatureState cs) && cs != null && cs.Drivable), 10f);
+            Check(waitOk, "K creatures registered with SoM", string.Join("; ", all.Select(a => CreatureRegistry.TryGet(a, out CreatureState cs) && cs != null ? $"drivable {cs.Drivable}" : "not registered")));
+
+            bool quiet = true;
+            float tb = Time.time;
+            while (Time.time - tb < 6f)
+            {
+                if (kin.Concat(others).Any(a => a.IsAlerted() || a.GetTargetCreature() == p)) quiet = false;
+                yield return Sec(0.25f);
+            }
+            Check(quiet, "K baseline: nobody can sense the player", string.Join(" | ", kin.Concat(others).Select(a => AllyState(a, p, pid))));
+            if (!quiet) { Result("SKIP", "K the call", "a creature was already alerted, so a call could not be told apart"); yield return Cleanup(); yield break; }
+
+            // ---- K1: chance 0. The Necks come, the Boars do not.
+            int came0 = AllyCall.BystandersReached, deaf0 = AllyCall.BystandersDeaf, perf0 = AllyCall.Performed;
+            ZDO cz = caller.m_nview.GetZDO();
+            cz.Set(SoMKeys.SenseRangeMulHash, 1f);
+            cz.Set(SoMKeys.ForceAlertHash, 1);
+            yield return WaitFor(() => AllyCall.Performed > perf0 && kin.All(a => Called(a, p)), 12f);
+            Check(waitOk, "K its own kind answers the call", $"{kin.Count(a => Called(a, p))} of {kin.Count} Necks alerted and on the player | " + string.Join(" | ", kin.Select(a => AllyState(a, p, pid))));
+            if (!waitOk) { Log(AllyCall.DebugSummary()); yield return Cleanup(); yield break; }
+
+            CreatureRegistry.TryGet(caller, out CreatureState ccs);
+            int kinNear = kin.Count(a => Vector3.Distance(a.transform.position, caller.transform.position) <= GroupEvaluator.NEARBY_ALLY_RADIUS);
+            int boarsNear = others.Count(a => Vector3.Distance(a.transform.position, caller.transform.position) <= GroupEvaluator.NEARBY_ALLY_RADIUS);
+            int census = ccs != null ? AllyCall.CountAllies(ccs) : -1;
+            if (boarsNear == 0) Result("SKIP", "K the census counts its own kind only", "no test Boar within 30 m of the caller, so the count could not tell kin from others (NOT ASSESSED)");
+            else Check(census >= kinNear && census < kinNear + boarsNear,
+                "K the census counts its own kind only", $"census {census}; test Necks within 30 m {kinNear}, test Boars within 30 m {boarsNear} (a wild Neck nearby may add one)");
+
+            // Two more shouts' worth of time (cooldown 3 s Engaged / 4.5 s Alerted): the Boars must still be out of it.
+            bool boarsOut = true;
+            float tq = Time.time;
+            while (Time.time - tq < 9f)
+            {
+                if (others.Any(a => a.IsAlerted() || a.GetTargetCreature() == p)) boarsOut = false;
+                yield return Sec(0.25f);
+            }
+            Check(boarsOut && AllyCall.BystandersReached == came0, "K another species is not called (chance 0)",
+                $"boars called {others.Count(a => Called(a, p))} of {others.Count}; other species came {AllyCall.BystandersReached - came0}, ignored {AllyCall.BystandersDeaf - deaf0} | " +
+                string.Join(" | ", others.Select(a => AllyState(a, p, pid))));
+            Check(AllyCall.BystandersDeaf > deaf0, "K the boars were in range and were passed over", $"{AllyCall.BystandersDeaf - deaf0} time(s) a creature of another species was in range of a call and left alone");
+
+            // ---- K2: chance 100. The same Boars now hear it.
+            yield return KSet("2 - StealthBrain", "OtherSpeciesCallChance", "100");
+            yield return WaitFor(() => others.Count(a => Called(a, p)) >= Mathf.Max(1, boarsNear), 14f);
+            Check(waitOk && AllyCall.BystandersReached > came0, "K at chance 100 the other species comes too",
+                $"boars called {others.Count(a => Called(a, p))} of {others.Count} ({boarsNear} were within 30 m); other species came {AllyCall.BystandersReached - came0} | " +
+                string.Join(" | ", others.Select(a => AllyState(a, p, pid))));
+
+            // ---- K3: the switch. On, the caller keeps shouting; off, it stops.
+            int r0 = AllyCall.Requested;
+            yield return Sec(10f);
+            int callsOn = AllyCall.Requested - r0;
+            yield return KSet("1 - Systems", "EnableCallForHelp", "false");
+            yield return Sec(1f);
+            int r1 = AllyCall.Requested, p1 = AllyCall.Performed;
+            yield return Sec(10f);
+            int callsOff = AllyCall.Requested - r1, performedOff = AllyCall.Performed - p1;
+            if (callsOn == 0) Result("SKIP", "K EnableCallForHelp off stops the calls", "the caller made no call in 10 s with the switch on, so off could not be told apart (NOT ASSESSED)");
+            else Check(callsOff == 0 && performedOff == 0, "K EnableCallForHelp off stops the calls", $"{callsOn} call(s) in 10 s switched on; {callsOff} requested and {performedOff} performed in 10 s switched off");
+
+            yield return KSet("1 - Systems", "EnableCallForHelp", "true");
+            yield return KSet("2 - StealthBrain", "OtherSpeciesCallChance", "10");
+            yield return Shot("K-own-kind", caller.transform.position);
             yield return Cleanup();
         }
 
